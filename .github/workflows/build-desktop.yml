@@ -1,0 +1,171 @@
+name: Build desktop
+run-name: verge ${{ inputs.task_id }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        required: true
+        type: string
+      app_name:
+        required: true
+        type: string
+      app_version:
+        required: true
+        type: string
+      platforms:
+        required: true
+        type: string
+      icon_url:
+        required: false
+        type: string
+      logo_url:
+        required: false
+        type: string
+      callback_url:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      desktop: ${{ steps.set.outputs.desktop }}
+    steps:
+      - id: set
+        shell: bash
+        env:
+          PLATFORMS: ${{ inputs.platforms }}
+        run: |
+          set -euo pipefail
+          node <<'NODE' >> "$GITHUB_OUTPUT"
+          const table = {
+            "verge-mac-intel": ["macos-latest", "x86_64-apple-darwin", "dmg"],
+            "verge-mac-arm": ["macos-latest", "aarch64-apple-darwin", "dmg"],
+            "verge-mac12-intel": ["macos-latest", "x86_64-apple-darwin", "dmg"],
+            "verge-mac12-arm": ["macos-latest", "aarch64-apple-darwin", "dmg"],
+            "verge-win10-x64": ["windows-latest", "x86_64-pc-windows-msvc", "exe"],
+            "verge-win10-arm": ["windows-latest", "aarch64-pc-windows-msvc", "exe"],
+          };
+          const items = String(process.env.PLATFORMS || "").split(",").map((item) => item.trim()).filter((id) => table[id]).map((id) => {
+            const [os, target, ext] = table[id];
+            return { id, os, target, ext };
+          });
+          if (!items.length) {
+            console.error("没有可构建的系统");
+            process.exit(1);
+          }
+          process.stdout.write(`desktop=${JSON.stringify(items)}\n`);
+          NODE
+
+  desktop:
+    name: verge ${{ matrix.target.id }}
+    needs: plan
+    if: needs.plan.outputs.desktop != '[]'
+    runs-on: ${{ matrix.target.os }}
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.plan.outputs.desktop) }}
+    env:
+      TASK_ID: ${{ inputs.task_id }}
+      CALLBACK_URL: ${{ inputs.callback_url }}
+      PACK_WEBHOOK_SECRET: ${{ secrets.PACK_WEBHOOK_SECRET }}
+      PIPELINE: verge
+      APP_NAME: ${{ inputs.app_name }}
+      APP_VERSION: ${{ inputs.app_version }}
+      PLATFORM: ${{ matrix.target.id }}
+      TARGET: ${{ matrix.target.target }}
+      ICON_URL: ${{ inputs.icon_url }}
+      LOGO_URL: ${{ inputs.logo_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require webhook secret
+        run: |
+          echo "::add-mask::$PACK_WEBHOOK_SECRET"
+          test -n "$PACK_WEBHOOK_SECRET"
+      - name: Notify start
+        run: node scripts/notify-build.mjs started
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.16.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          targets: ${{ matrix.target.target }}
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v1-aero
+          shared-key: ${{ matrix.target.id }}-${{ matrix.target.target }}
+          workspaces: |
+            desktop -> desktop/target
+          cache-all-crates: true
+          cache-workspace-crates: true
+          cache-on-failure: false
+      - name: Download brand icon
+        run: |
+          mkdir -p brand
+          if [ -n "${LOGO_URL}" ]; then
+            curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors --output brand/logo.png "$LOGO_URL"
+          fi
+          if [ -n "${ICON_URL}" ]; then
+            curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors --output brand/icon.ico "$ICON_URL"
+          fi
+      - name: Apply name and logo
+        run: |
+          args=(--root desktop --name "$APP_NAME" --version "$APP_VERSION")
+          if [ -f brand/logo.png ]; then args+=(--logo brand/logo.png); fi
+          if [ -f brand/icon.ico ]; then args+=(--ico brand/icon.ico); fi
+          node verge/apply-brand.mjs "${args[@]}"
+          if [ "$RUNNER_OS" = "macOS" ] && [ -f brand/logo.png ]; then
+            iconset="brand/icon.iconset"
+            mkdir -p "$iconset"
+            for spec in "16 icon_16x16" "32 icon_16x16@2x" "32 icon_32x32" "64 icon_32x32@2x" "128 icon_128x128" "256 icon_128x128@2x" "256 icon_256x256" "512 icon_256x256@2x" "512 icon_512x512" "1024 icon_512x512@2x"; do
+              set -- $spec
+              sips -z "$1" "$1" brand/logo.png --out "$iconset/$2.png" >/dev/null
+            done
+            iconutil -c icns "$iconset" -o desktop/src-tauri/icons/icon.icns
+          fi
+      - name: Install upstream dependencies
+        working-directory: desktop
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run prebuild "$TARGET"
+      - name: Build installer
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = "Windows" ]; then bundle=nsis
+          else bundle=dmg
+          fi
+          if [ "$PLATFORM" = "verge-mac12-intel" ] || [ "$PLATFORM" = "verge-mac12-arm" ]; then
+            export MACOSX_DEPLOYMENT_TARGET=11.0
+          fi
+          pnpm exec tauri build --target "$TARGET" --bundles "$bundle"
+      - name: Upload installer
+        run: |
+          set -euo pipefail
+          file=""
+          best=0
+          while IFS= read -r -d '' candidate; do
+            size=$(wc -c < "$candidate" | tr -d ' ')
+            if [ "$size" -gt "$best" ]; then
+              best=$size
+              file=$candidate
+            fi
+          done < <(find desktop \( -name node_modules -o -name .git \) -prune -o -path '*/bundle/*' -type f \( -name '*.exe' -o -name '*.dmg' \) ! -name '*.sig' -print0)
+          test -n "$file"
+          FILE="$file" PLATFORM="$PLATFORM" node scripts/notify-build.mjs upload
