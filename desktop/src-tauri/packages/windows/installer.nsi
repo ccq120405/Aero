@@ -414,7 +414,7 @@ Function RunMainBinary
   ClearErrors
   nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" ""
   IfErrors 0 run_done
-    Exec '"$INSTDIR\${MAINBINARYNAME}.exe"'
+    ExecShell "open" "$INSTDIR\${MAINBINARYNAME}.exe"
   run_done:
 FunctionEnd
 
