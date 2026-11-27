@@ -144,6 +144,27 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm run prebuild "$TARGET"
+      - name: Bundle the upstream WebView2 runtime
+        if: runner.os == 'Windows'
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          if [ "$TARGET" = "aarch64-pc-windows-msvc" ]; then arch=arm64
+          else arch=x64
+          fi
+          name="Microsoft.WebView2.FixedVersionRuntime.133.0.3065.92.${arch}"
+          curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors --output "${name}.cab" "https://github.com/westinyang/WebView2RuntimeArchive/releases/download/133.0.3065.92/${name}.cab"
+          powershell.exe -NoProfile -Command "Expand '.\\${name}.cab' -F:* '.\\src-tauri'"
+          test -d "src-tauri/${name}"
+          WV_ARCH="$arch" node <<'NODE'
+          const fs = require("fs");
+          const config = JSON.parse(fs.readFileSync(`src-tauri/webview2.${process.env.WV_ARCH}.json`, "utf8"));
+          if (config.plugins?.updater) {
+            config.plugins.updater.active = false;
+            delete config.plugins.updater.pubkey;
+          }
+          fs.writeFileSync("src-tauri/tauri.windows.conf.json", `${JSON.stringify(config, null, 2)}\n`);
+          NODE
       - name: Build installer
         working-directory: desktop
         run: |
