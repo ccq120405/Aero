@@ -155,7 +155,7 @@ jobs:
           Expand ".\$name.cab" -F:* .\src-tauri
           if (-not (Test-Path "src-tauri\$name")) { throw "WebView2 runtime was not extracted" }
           $env:WV_ARCH = $arch
-          node -e "const fs=require('fs'); const c=JSON.parse(fs.readFileSync('src-tauri/webview2.'+process.env.WV_ARCH+'.json','utf8')); if(c.plugins&&c.plugins.updater){c.plugins.updater.active=false; delete c.plugins.updater.pubkey;} fs.writeFileSync('src-tauri/tauri.windows.conf.json', JSON.stringify(c,null,2)+'\n');"
+          node -e "const fs=require('fs'); const c=JSON.parse(fs.readFileSync('src-tauri/webview2.'+process.env.WV_ARCH+'.json','utf8')); c.bundle=c.bundle||{}; c.bundle.createUpdaterArtifacts=false; if(c.plugins&&c.plugins.updater){c.plugins.updater.active=false; c.plugins.updater.endpoints=[];} fs.writeFileSync('src-tauri/tauri.windows.conf.json', JSON.stringify(c,null,2)+'\n');"
       - name: Build installer
         working-directory: desktop
         run: |

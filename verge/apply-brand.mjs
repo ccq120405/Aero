@@ -24,7 +24,7 @@ export async function applyVergeBrand({ root, name, version, logo = "", ico = ""
   for (const updater of [config.plugins?.updater, config.bundle?.updater]) {
     if (!updater) continue;
     updater.active = false;
-    delete updater.pubkey;
+    updater.endpoints = [];
   }
   await writeFile(confPath, `${JSON.stringify(config, null, 2)}\n`);
 
