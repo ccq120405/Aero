@@ -28,47 +28,6 @@ const fn restored_window_size_is_too_small(width: u32, height: u32) -> bool {
     width < MINIMAL_WIDTH as u32 || height < MINIMAL_HEIGHT as u32
 }
 
-fn window_is_on_screen(window: &WebviewWindow) -> bool {
-    let Ok(pos) = window.outer_position() else {
-        return false;
-    };
-    let Ok(size) = window.outer_size() else {
-        return false;
-    };
-    if size.width < 80 || size.height < 80 {
-        return false;
-    }
-    let Ok(monitors) = window.available_monitors() else {
-        return false;
-    };
-    monitors.iter().any(|monitor| {
-        let origin = monitor.position();
-        let monitor_size = monitor.size();
-        let left = pos.x.max(origin.x);
-        let top = pos.y.max(origin.y);
-        let right = (pos.x + size.width as i32).min(origin.x + monitor_size.width as i32);
-        let bottom = (pos.y + size.height as i32).min(origin.y + monitor_size.height as i32);
-        right - left > 80 && bottom - top > 80
-    })
-}
-
-/// A previous hidden or minimized window can be restored at (-32000, -32000).
-/// Showing that window again looks like a click that does nothing.
-pub fn bring_window_forward(window: &WebviewWindow) {
-    let _ = window.unminimize();
-    if !window_is_on_screen(window) {
-        logging_error!(Type::Window, window.center());
-    }
-    restore_default_size_if_needed(window);
-    logging_error!(Type::Window, window.show());
-    logging_error!(Type::Window, window.set_focus());
-    #[cfg(target_os = "windows")]
-    {
-        let _ = window.set_always_on_top(true);
-        let _ = window.set_always_on_top(false);
-    }
-}
-
 fn restore_default_size_if_needed(window: &WebviewWindow) {
     let Ok(size) = window.outer_size() else {
         return;
@@ -128,7 +87,7 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
     .fullscreen(false)
     .inner_size(DEFAULT_WIDTH, DEFAULT_HEIGHT)
     .min_inner_size(MINIMAL_WIDTH, MINIMAL_HEIGHT)
-    .visible(true)
+    .visible(false) // 等待主题色准备好后再展示，避免启动色差
     .initialization_script(&initial_script)
     .general_autofill_enabled(false) // 禁用自动填充
     .on_page_load(move |window, payload| {
@@ -136,7 +95,8 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
             return;
         }
 
-        bring_window_forward(&window);
+        logging_error!(Type::Window, window.show());
+        logging_error!(Type::Window, window.set_focus());
     });
 
     if let Some(theme) = resolved_theme {
@@ -148,7 +108,7 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
     match builder.build() {
         Ok(window) => {
             logging_error!(Type::Window, window.set_background_color(Some(background_color)));
-            bring_window_forward(&window);
+            restore_default_size_if_needed(&window);
             // A new page supersedes any reload marker left by the old window.
             #[cfg(target_os = "macos")]
             take_webview_needs_reload();

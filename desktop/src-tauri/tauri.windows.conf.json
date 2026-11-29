@@ -9,7 +9,7 @@
       "timestampUrl": "",
       "webviewInstallMode": {
         "type": "embedBootstrapper",
-        "silent": false
+        "silent": true
       },
       "nsis": {
         "displayLanguageSelector": true,
