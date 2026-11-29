@@ -6,7 +6,7 @@ import svgr from 'vite-plugin-svgr'
 
 export default defineConfig({
   root: 'src',
-  base: '/pack/verge-ui/',
+  base: './',
   server: { port: 3000 },
   plugins: [
     svgr(),
