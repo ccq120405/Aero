@@ -1,7 +1,7 @@
 use dark_light::{Mode as SystemTheme, detect as detect_system_theme};
 use tauri::utils::config::Color;
 use tauri::webview::PageLoadEvent;
-use tauri::{Manager, Theme, WebviewWindow};
+use tauri::{Theme, WebviewWindow};
 
 use crate::{config::Config, core::handle, utils::resolve::window_script::build_window_initial_script};
 #[cfg(target_os = "macos")]
@@ -136,7 +136,7 @@ pub async fn build_new_window() -> Result<WebviewWindow, String> {
             return;
         }
 
-        bring_window_forward(window);
+        bring_window_forward(&window);
     });
 
     if let Some(theme) = resolved_theme {

@@ -147,24 +147,15 @@ jobs:
       - name: Bundle the upstream WebView2 runtime
         if: runner.os == 'Windows'
         working-directory: desktop
+        shell: pwsh
         run: |
-          set -euo pipefail
-          if [ "$TARGET" = "aarch64-pc-windows-msvc" ]; then arch=arm64
-          else arch=x64
-          fi
-          name="Microsoft.WebView2.FixedVersionRuntime.133.0.3065.92.${arch}"
-          curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors --output "${name}.cab" "https://github.com/westinyang/WebView2RuntimeArchive/releases/download/133.0.3065.92/${name}.cab"
-          powershell.exe -NoProfile -Command "Expand '.\\${name}.cab' -F:* '.\\src-tauri'"
-          test -d "src-tauri/${name}"
-          WV_ARCH="$arch" node <<'NODE'
-          const fs = require("fs");
-          const config = JSON.parse(fs.readFileSync(`src-tauri/webview2.${process.env.WV_ARCH}.json`, "utf8"));
-          if (config.plugins?.updater) {
-            config.plugins.updater.active = false;
-            delete config.plugins.updater.pubkey;
-          }
-          fs.writeFileSync("src-tauri/tauri.windows.conf.json", `${JSON.stringify(config, null, 2)}\n`);
-          NODE
+          $arch = if ($env:TARGET -eq 'aarch64-pc-windows-msvc') { 'arm64' } else { 'x64' }
+          $name = "Microsoft.WebView2.FixedVersionRuntime.133.0.3065.92.$arch"
+          Invoke-WebRequest -Uri "https://github.com/westinyang/WebView2RuntimeArchive/releases/download/133.0.3065.92/$name.cab" -OutFile "$name.cab"
+          Expand ".\$name.cab" -F:* .\src-tauri
+          if (-not (Test-Path "src-tauri\$name")) { throw "WebView2 runtime was not extracted" }
+          $env:WV_ARCH = $arch
+          node -e "const fs=require('fs'); const c=JSON.parse(fs.readFileSync('src-tauri/webview2.'+process.env.WV_ARCH+'.json','utf8')); if(c.plugins&&c.plugins.updater){c.plugins.updater.active=false; delete c.plugins.updater.pubkey;} fs.writeFileSync('src-tauri/tauri.windows.conf.json', JSON.stringify(c,null,2)+'\n');"
       - name: Build installer
         working-directory: desktop
         run: |
