@@ -193,44 +193,12 @@ impl WindowManager {
             }
         }
 
-        let mut operations_successful = true;
-
-        if window.is_minimized().unwrap_or(false) {
-            logging!(debug, Type::Window, "窗口已最小化，正在取消最小化");
-            if let Err(e) = window.unminimize() {
-                logging!(warn, Type::Window, "取消最小化失败: {}", e);
-                operations_successful = false;
-            }
-        }
-
         if !defer_show_to_page_load {
-            if let Err(e) = window.show() {
-                logging!(warn, Type::Window, "显示窗口失败: {}", e);
-                operations_successful = false;
-            }
-            if let Err(e) = window.set_focus() {
-                logging!(warn, Type::Window, "设置窗口焦点失败: {}", e);
-                operations_successful = false;
-            }
+            crate::utils::resolve::window::present_main_window(window);
         }
 
-        #[cfg(target_os = "windows")]
-        {
-            if let Err(e) = window.set_always_on_top(true) {
-                logging!(debug, Type::Window, "设置置顶失败（非关键错误）: {}", e);
-            }
-            if let Err(e) = window.set_always_on_top(false) {
-                logging!(debug, Type::Window, "取消置顶失败（非关键错误）: {}", e);
-            }
-        }
-
-        if operations_successful {
-            logging!(info, Type::Window, "窗口激活成功");
-            WindowOperationResult::Shown
-        } else {
-            logging!(warn, Type::Window, "窗口激活部分失败");
-            WindowOperationResult::Failed
-        }
+        logging!(info, Type::Window, "窗口激活成功");
+        WindowOperationResult::Shown
     }
 
     pub fn is_main_window_visible(window: Option<&WebviewWindow<Wry>>) -> bool {
@@ -265,6 +233,12 @@ impl WindowManager {
                 }
                 Err(e) => {
                     logging!(error, Type::Window, "新窗口创建失败: {}", e);
+                    let _ = rfd::MessageDialog::new()
+                        .set_level(rfd::MessageLevel::Error)
+                        .set_title("无法打开窗口")
+                        .set_description(format!("窗口没有创建成功。\n\n{e}"))
+                        .set_buttons(rfd::MessageButtons::Ok)
+                        .show();
                     false
                 }
             }
