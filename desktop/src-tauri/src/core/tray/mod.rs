@@ -257,16 +257,7 @@ impl Tray {
 
         let (_is_custom_icon, icon_bytes) = TrayState::get_tray_icon(verge).await;
 
-        let template = {
-            #[cfg(target_os = "macos")]
-            {
-                verge.tray_icon.as_ref().is_none_or(|v| v == "monochrome")
-            }
-            #[cfg(not(target_os = "macos"))]
-            {
-                false
-            }
-        };
+        let template = false;
         let icon = Some(tauri::image::Image::from_bytes(&icon_bytes)?);
 
         logging_error!(Type::Tray, tray.set_icon_with_as_template(icon, template));
@@ -313,10 +304,10 @@ impl Tray {
             || v.into(),
             |(main, rest)| format!("{main}+{}", rest.split('.').next().unwrap_or("")),
         );
+        let app_name = app_handle.package_info().name.clone();
 
         let tooltip = format!(
-            "Clash Verge {}\n{}: {}\n{}: {}\n{}: {}",
-            reassembled_version,
+            "{app_name} {reassembled_version}\n{}: {}\n{}: {}\n{}: {}",
             sys_proxy_text,
             switch_str(system_proxy),
             tun_text,
@@ -380,11 +371,6 @@ impl Tray {
 
         #[cfg(not(target_os = "linux"))]
         let mut builder = TrayIconBuilder::with_id(TRAY_ID).icon(icon).icon_as_template(false);
-        #[cfg(target_os = "macos")]
-        {
-            let is_monochrome = verge.tray_icon.as_ref().is_none_or(|v| v == "monochrome");
-            builder = builder.icon_as_template(is_monochrome);
-        }
 
         #[cfg(any(target_os = "macos", target_os = "windows"))]
         {

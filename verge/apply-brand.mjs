@@ -148,7 +148,7 @@ async function writeIcons(root, { logo, ico }) {
   if (art) {
     await writeFile(path.join(directory, "icon.ico"), art.ico);
     await writeFile(path.join(directory, "installer.ico"), art.ico);
-    await writeFile(path.join(directory, "tray-icon.ico"), art.ico);
+    for (const name of TRAY_ICONS) await writeFile(path.join(directory, name), art.ico);
     await writeFile(path.join(directory, "32x32.png"), art.png[32]);
     await writeFile(path.join(directory, "128x128.png"), art.png[128]);
     await writeFile(path.join(directory, "128x128@2x.png"), art.png[256]);
@@ -164,8 +164,22 @@ async function writeIcons(root, { logo, ico }) {
       await copyFile(logo, path.join(directory, name));
     }
   }
-  if (ico) await copyFile(ico, path.join(directory, "icon.ico"));
+  if (ico) {
+    await copyFile(ico, path.join(directory, "icon.ico"));
+    for (const name of TRAY_ICONS) await copyFile(ico, path.join(directory, name));
+  }
 }
+
+const TRAY_ICONS = [
+  "tray-icon.ico",
+  "tray-icon-sys.ico",
+  "tray-icon-tun.ico",
+  "tray-icon-mono.ico",
+  "tray-icon-sys-mono.ico",
+  "tray-icon-sys-mono-new.ico",
+  "tray-icon-tun-mono.ico",
+  "tray-icon-tun-mono-new.ico",
+];
 
 async function writeSquareLogos(directory, image) {
   const sizes = {
