@@ -10,7 +10,6 @@ import { useMatch, useNavigate, useResolvedPath } from 'react-router'
 
 import type { SortableItemRenderProps } from '@/components/base/sortable-item'
 import { useVerge } from '@/hooks/use-verge'
-import { requestOpenOfficialSite } from '@/pages/official-site'
 
 interface Props {
   to: string
@@ -67,10 +66,7 @@ export const LayoutItem = (props: Props) => {
         ]}
         title={navCollapsed ? children : undefined}
         aria-label={navCollapsed ? children : undefined}
-        onClick={() => {
-          navigate(to)
-          if (to === '/official') requestOpenOfficialSite()
-        }}
+        onClick={() => navigate(to)}
       >
         {(effectiveMenuIcon === 'monochrome' || !effectiveMenuIcon) && (
           <ListItemIcon

@@ -3,9 +3,6 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { BasePage } from '@/components/base'
 import { useProfiles } from '@/hooks/use-profiles'
-import { openExternalUrl } from '@/utils/open-external-url'
-
-import { onOpenOfficialSite } from './official-site'
 
 const STORAGE_KEY = 'verge-official-sites'
 
@@ -49,26 +46,9 @@ const OfficialPage = () => {
   const current = saved || fromSubscription
   const [draft, setDraft] = useState(current)
   const [error, setError] = useState('')
-  const [opened, setOpened] = useState(false)
 
   useEffect(() => {
     setDraft(current)
-  }, [current])
-
-  const openSite = (site: string) => {
-    if (!site) return
-    void openExternalUrl(site)
-      .then(() => setOpened(true))
-      .catch(() => {
-        window.open(site, '_blank', 'noopener')
-        setOpened(true)
-      })
-  }
-
-  useEffect(() => {
-    if (!current) return undefined
-    openSite(current)
-    return onOpenOfficialSite(() => openSite(current))
   }, [current])
 
   const saveSite = () => {
@@ -91,51 +71,73 @@ const OfficialPage = () => {
   }
 
   return (
-    <BasePage title="官网">
+    <BasePage full title="官网" contentStyle={{ height: '100%', minHeight: 0 }}>
       <Box
         sx={{
-          maxWidth: 560,
-          display: 'grid',
-          gap: 2,
-          p: 0.5,
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          minHeight: 0,
         }}
       >
-        <Typography variant="body2" sx={{ opacity: 0.72 }}>
-          {opened && current
-            ? '已在浏览器中打开。'
-            : '点击侧栏的官网，会在浏览器中打开这个地址。'}
-          {saved ? ' 当前使用已保存的地址。' : ' 地址来自订阅，可以修改后保存。'}
-        </Typography>
-        <TextField
-          fullWidth
-          label="官网地址"
-          placeholder="https://example.com"
-          value={draft}
-          error={Boolean(error)}
-          helperText={error || ' '}
-          onChange={(event) => {
-            setDraft(event.target.value)
-            setError('')
+        <Box
+          sx={{
+            flex: '0 0 auto',
+            display: 'flex',
+            gap: 1,
+            alignItems: 'center',
+            px: 2,
+            py: 1,
           }}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') saveSite()
-          }}
-        />
-        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          <Button variant="contained" onClick={saveSite}>
+        >
+          <TextField
+            fullWidth
+            size="small"
+            label="官网地址"
+            placeholder="https://example.com"
+            value={draft}
+            error={Boolean(error)}
+            onChange={(event) => {
+              setDraft(event.target.value)
+              setError('')
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') saveSite()
+            }}
+          />
+          <Button variant="contained" onClick={saveSite} sx={{ flex: '0 0 auto' }}>
             保存
           </Button>
-          <Button
-            variant="outlined"
-            disabled={!toSite(draft)}
-            onClick={() => openSite(toSite(draft))}
-          >
-            在浏览器打开
-          </Button>
           {saved ? (
-            <Button onClick={useSubscriptionSite}>使用订阅域名</Button>
+            <Button onClick={useSubscriptionSite} sx={{ flex: '0 0 auto' }}>
+              使用订阅域名
+            </Button>
           ) : null}
         </Box>
+        {error ? (
+          <Typography variant="body2" color="error" sx={{ px: 2, pb: 1 }}>
+            {error}
+          </Typography>
+        ) : null}
+        {current ? (
+          <iframe
+            key={current}
+            title="官网"
+            src={current}
+            style={{
+              width: '100%',
+              flex: 1,
+              minHeight: 0,
+              border: 0,
+              display: 'block',
+              background: '#fff',
+            }}
+          />
+        ) : (
+          <Box sx={{ p: 3 }}>
+            <Typography>还没有官网地址。填写后保存，网页会在这里打开。</Typography>
+          </Box>
+        )}
       </Box>
     </BasePage>
   )
