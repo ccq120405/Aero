@@ -40,7 +40,33 @@ export async function applyVergeBrand({ root, name, version, logo = "", ico = ""
   await writeFile(packagePath, `${JSON.stringify(pkg, null, 2)}\n`);
 
   await replaceDisplayName(path.join(root, "src"), product);
+  await writeSidebarBrand(root, product, logo);
   if (logo || ico) await writeIcons(root, { logo, ico });
+}
+
+const SIDEBAR_BRAND = `export const brandName = ""
+
+const logos = import.meta.glob("./assets/image/brand-logo.png", {
+  eager: true,
+  import: "default",
+  query: "?url",
+})
+
+export const brandLogo = String(logos["./assets/image/brand-logo.png"] || "")
+`;
+
+async function writeSidebarBrand(root, product, logo) {
+  const brandPath = path.join(root, "src", "brand.ts");
+  await mkdir(path.dirname(brandPath), { recursive: true });
+  const text = SIDEBAR_BRAND.replace(
+    'export const brandName = ""',
+    `export const brandName = ${JSON.stringify(String(product || ""))}`,
+  );
+  await writeFile(brandPath, text);
+  if (!logo) return;
+  const destDir = path.join(root, "src", "assets", "image");
+  await mkdir(destDir, { recursive: true });
+  await copyFile(logo, path.join(destDir, "brand-logo.png"));
 }
 
 async function replaceDisplayName(directory, product) {

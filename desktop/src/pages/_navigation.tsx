@@ -68,9 +68,9 @@ export const navItems: NavigationItem[] = [
     Component: RulesPage,
   },
   {
-    ...navigationItems.logs,
-    icon: [<SubjectOutlinedIcon key="mui" />, <LogsSvg key="svg" />],
-    Component: LogsPage,
+    ...navigationItems.settings,
+    icon: [<SettingsOutlinedIcon key="mui" />, <SettingsSvg key="svg" />],
+    Component: SettingPage,
   },
   {
     ...navigationItems.unlock,
@@ -78,8 +78,8 @@ export const navItems: NavigationItem[] = [
     Component: UnlockPage,
   },
   {
-    ...navigationItems.settings,
-    icon: [<SettingsOutlinedIcon key="mui" />, <SettingsSvg key="svg" />],
-    Component: SettingPage,
+    ...navigationItems.logs,
+    icon: [<SubjectOutlinedIcon key="mui" />, <LogsSvg key="svg" />],
+    Component: LogsPage,
   },
 ]

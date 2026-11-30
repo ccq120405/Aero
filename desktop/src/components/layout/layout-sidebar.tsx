@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import iconDark from '@/assets/image/icon_dark.svg?react'
 import iconLight from '@/assets/image/icon_light.svg?react'
 import LogoSvg from '@/assets/image/logo.svg?react'
+import { brandLogo, brandName } from '@/brand'
 import { useVerge } from '@/hooks/use-verge'
 import { useNavMenuOrder } from '@/pages/_layout/hooks'
 import { navItems } from '@/pages/_navigation'
@@ -136,20 +137,21 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
           style={{
             height: '27px',
             display: 'flex',
-            justifyContent: 'space-between',
+            alignItems: 'center',
+            justifyContent: 'flex-start',
           }}
         >
-          {previewBrand?.name ? (
+          {previewBrand?.name || brandName ? (
             <>
-              {previewBrand.logo ? (
+              {previewBrand?.logo || brandLogo ? (
                 <img
-                  src={previewBrand.logo}
+                  src={previewBrand?.logo || brandLogo}
                   alt=""
                   style={{
                     height: '36px',
                     width: '36px',
                     marginTop: '-3px',
-                    marginRight: '5px',
+                    marginRight: '8px',
                     marginLeft: '-3px',
                     objectFit: 'contain',
                     flexShrink: 0,
@@ -160,7 +162,6 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
                 className="the-brand-name"
                 style={{
                   height: '27px',
-                  marginLeft: '27px',
                   fontSize: '20px',
                   fontWeight: 700,
                   lineHeight: '27px',
@@ -168,7 +169,7 @@ export const LayoutSidebar = (props: LayoutSidebarProps) => {
                   color: isDark ? '#fff' : '#000',
                 }}
               >
-                {previewBrand.name}
+                {previewBrand?.name || brandName}
               </span>
             </>
           ) : (
