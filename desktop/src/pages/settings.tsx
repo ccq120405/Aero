@@ -32,7 +32,7 @@ const SettingPage = () => {
   )
 
   const toTelegramChannel = useLockFn(() =>
-    openExternalUrl('https://t.me/clash_verge_re').catch(onError),
+    openExternalUrl('https://t.me/+vankN3uzJFtlODBl').catch(onError),
   )
 
   const mode = useThemeMode()
