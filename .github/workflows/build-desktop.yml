@@ -22,6 +22,15 @@ on:
       logo_url:
         required: false
         type: string
+      help_url:
+        required: false
+        type: string
+      telegram_url:
+        required: false
+        type: string
+      github_url:
+        required: false
+        type: string
       callback_url:
         required: true
         type: string
@@ -84,6 +93,9 @@ jobs:
       TARGET: ${{ matrix.target.target }}
       ICON_URL: ${{ inputs.icon_url }}
       LOGO_URL: ${{ inputs.logo_url }}
+      HELP_URL: ${{ inputs.help_url }}
+      TELEGRAM_URL: ${{ inputs.telegram_url }}
+      GITHUB_URL: ${{ inputs.github_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Require webhook secret
@@ -129,6 +141,9 @@ jobs:
           args=(--root desktop --name "$APP_NAME" --version "$APP_VERSION")
           if [ -f brand/logo.png ]; then args+=(--logo brand/logo.png); fi
           if [ -f brand/icon.ico ]; then args+=(--ico brand/icon.ico); fi
+          if [ -n "${HELP_URL}" ]; then args+=(--help-url "$HELP_URL"); fi
+          if [ -n "${TELEGRAM_URL}" ]; then args+=(--telegram-url "$TELEGRAM_URL"); fi
+          if [ -n "${GITHUB_URL}" ]; then args+=(--github-url "$GITHUB_URL"); fi
           node verge/apply-brand.mjs "${args[@]}"
           if [ "$RUNNER_OS" = "macOS" ] && [ -f brand/logo.png ]; then
             iconset="brand/icon.iconset"

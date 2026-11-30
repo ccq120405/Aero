@@ -5,7 +5,7 @@ import { cover, decodePng, encodePng, installerArt, largestPng } from "./brand-i
 
 const TEXT_EXT = new Set([".json", ".ts", ".tsx", ".js", ".jsx", ".vue", ".html"]);
 
-export async function applyVergeBrand({ root, name, version, logo = "", ico = "" }) {
+export async function applyVergeBrand({ root, name, version, logo = "", ico = "", helpUrl = "", telegramUrl = "", githubUrl = "" }) {
   const product = String(name || "").trim();
   const semver = String(version || "").trim();
   if (!product || !semver) throw new Error("缺少名称或版本号");
@@ -41,6 +41,7 @@ export async function applyVergeBrand({ root, name, version, logo = "", ico = ""
 
   await replaceDisplayName(path.join(root, "src"), product);
   await writeSidebarBrand(root, product, logo);
+  await writeAppLinks(root, { helpUrl, telegramUrl, githubUrl });
   if (logo || ico) await writeIcons(root, { logo, ico });
 }
 
@@ -54,6 +55,35 @@ const logos = import.meta.glob("./assets/image/brand-logo.png", {
 
 export const brandLogo = String(logos["./assets/image/brand-logo.png"] || "")
 `;
+
+const APP_LINKS = `export const helpUrl = "https://clash-verge-rev.github.io/index.html"
+export const telegramUrl = "https://t.me/+vankN3uzJFtlODBl"
+export const githubUrl = "https://github.com/clash-verge-rev/clash-verge-rev"
+`;
+
+async function writeAppLinks(root, links) {
+  const entries = [
+    ["helpUrl", links.helpUrl],
+    ["telegramUrl", links.telegramUrl],
+    ["githubUrl", links.githubUrl],
+  ].filter(([, value]) => String(value || "").trim());
+  if (!entries.length) return;
+  const file = path.join(root, "src", "links.ts");
+  let text = APP_LINKS;
+  try {
+    text = await readFile(file, "utf8");
+  } catch {
+    text = APP_LINKS;
+  }
+  for (const [key, value] of entries) {
+    const line = `export const ${key} = ${JSON.stringify(String(value).trim())}`;
+    const pattern = new RegExp(`export const ${key} = .*`);
+    text = pattern.test(text) ? text.replace(pattern, line) : `${text.trim()}\n${line}\n`;
+  }
+  if (!text.endsWith("\n")) text += "\n";
+  await mkdir(path.dirname(file), { recursive: true });
+  await writeFile(file, text);
+}
 
 async function writeSidebarBrand(root, product, logo) {
   const brandPath = path.join(root, "src", "brand.ts");
@@ -234,6 +264,9 @@ async function main() {
     version: args.get("--version") || "",
     logo: args.get("--logo") || "",
     ico: args.get("--ico") || "",
+    helpUrl: args.get("--help-url") || "",
+    telegramUrl: args.get("--telegram-url") || "",
+    githubUrl: args.get("--github-url") || "",
   });
 }
 

@@ -10,6 +10,7 @@ import SettingVergeAdvanced from '@/components/setting/setting-verge-advanced'
 import SettingVergeBasic from '@/components/setting/setting-verge-basic'
 import { showNotice } from '@/services/notice-service'
 import { useThemeMode } from '@/services/states'
+import { githubUrl, helpUrl, telegramUrl } from '@/links'
 import { openExternalUrl } from '@/utils/open-external-url'
 
 const SettingPage = () => {
@@ -20,19 +21,15 @@ const SettingPage = () => {
   }
 
   const toGithubRepo = useLockFn(() =>
-    openExternalUrl('https://github.com/clash-verge-rev/clash-verge-rev').catch(
-      onError,
-    ),
+    openExternalUrl(githubUrl).catch(onError),
   )
 
   const toGithubDoc = useLockFn(() =>
-    openExternalUrl('https://clash-verge-rev.github.io/index.html').catch(
-      onError,
-    ),
+    openExternalUrl(helpUrl).catch(onError),
   )
 
   const toTelegramChannel = useLockFn(() =>
-    openExternalUrl('https://t.me/+vankN3uzJFtlODBl').catch(onError),
+    openExternalUrl(telegramUrl).catch(onError),
   )
 
   const mode = useThemeMode()
