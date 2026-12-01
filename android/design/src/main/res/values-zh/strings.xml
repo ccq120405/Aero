@@ -197,6 +197,7 @@
     <string name="verifying">正在校验</string>
     <string name="force_enable">强制启用</string>
     <string name="document">文档</string>
+    <string name="help_document">帮助文档</string>
     <string name="clash_wiki">Clash Wiki</string>
     <string name="invalid_file_name">非法的文件名称</string>
     <string name="reset_override_settings">重置覆写设置</string>

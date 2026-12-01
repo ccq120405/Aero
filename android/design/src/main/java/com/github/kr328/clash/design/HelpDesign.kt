@@ -36,40 +36,29 @@ class HelpDesign(
             category(R.string.document)
 
             clickable(
-                title = R.string.clash_wiki,
-                summary = R.string.clash_wiki_url
+                title = R.string.help_document,
+                summary = R.string.help_url
             ) {
                 clicked {
-                    openLink(Uri.parse(context.getString(R.string.clash_wiki_url)))
+                    openLink(Uri.parse(context.getString(R.string.help_url)))
                 }
             }
 
             clickable(
-                title = R.string.clash_meta_wiki,
-                summary = R.string.clash_meta_wiki_url
+                title = R.string.telegram,
+                summary = R.string.telegram_url
             ) {
                 clicked {
-                    openLink(Uri.parse(context.getString(R.string.clash_meta_wiki_url)))
-                }
-            }
-
-            category(R.string.sources)
-
-            clickable(
-                title = R.string.clash_meta_core,
-                summary = R.string.clash_meta_core_url
-            ) {
-                clicked {
-                    openLink(Uri.parse(context.getString(R.string.clash_meta_core_url)))
+                    openLink(Uri.parse(context.getString(R.string.telegram_url)))
                 }
             }
 
             clickable(
-                title = R.string.clash_meta_for_android,
-                summary = R.string.meta_github_url
+                title = R.string.github,
+                summary = R.string.github_url
             ) {
                 clicked {
-                    openLink(Uri.parse(context.getString(R.string.meta_github_url)))
+                    openLink(Uri.parse(context.getString(R.string.github_url)))
                 }
             }
         }
