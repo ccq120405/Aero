@@ -229,7 +229,7 @@ async function getLatestAlphaVersion() {
     await setCachedVersion('META_ALPHA_VERSION', META_ALPHA_VERSION)
   } catch (err) {
     log_error('Error fetching latest alpha version:', err.message)
-    process.exit(1)
+    throw err
   }
 }
 
@@ -261,7 +261,7 @@ async function getLatestReleaseVersion() {
     await setCachedVersion('META_VERSION', META_VERSION)
   } catch (err) {
     log_error('Error fetching latest release version:', err.message)
-    process.exit(1)
+    throw err
   }
 }
 
@@ -791,6 +791,7 @@ async function runTask() {
     } catch (err) {
       log_error(`task::${task.name} try ${i} ==`, err.message)
       if (i === task.retry - 1) throw err
+      await new Promise((resolve) => setTimeout(resolve, 5000 * (i + 1)))
     }
   }
   return runTask()
