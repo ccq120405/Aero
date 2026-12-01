@@ -76,6 +76,10 @@ object ProfileProcessor {
                             ImportedDao().update(new)
                         } else {
                             ImportedDao().insert(new)
+                            val store = ServiceStore(context)
+                            if (store.activeProfile == null) {
+                                store.activeProfile = snapshot.uuid
+                            }
                         }
 
                         PendingDao().remove(snapshot.uuid)

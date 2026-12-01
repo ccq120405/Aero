@@ -4,8 +4,11 @@ import android.app.Service
 import com.github.kr328.clash.common.constants.Intents
 import com.github.kr328.clash.common.log.Log
 import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.model.Proxy
+import com.github.kr328.clash.core.model.ProxySort
 import com.github.kr328.clash.service.StatusProvider
 import com.github.kr328.clash.service.data.ImportedDao
+import com.github.kr328.clash.service.data.Selection
 import com.github.kr328.clash.service.data.SelectionDao
 import com.github.kr328.clash.service.store.ServiceStore
 import com.github.kr328.clash.service.util.importedDir
@@ -59,11 +62,14 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
 
                 Clash.load(service.importedDir.resolve(active.uuid.toString())).await()
 
-                val remove = SelectionDao().querySelections(active.uuid)
+                val selections = SelectionDao().querySelections(active.uuid)
+                val remove = selections
                     .filterNot { Clash.patchSelector(it.proxy, it.selected) }
                     .map { it.proxy }
 
                 SelectionDao().removeSelections(active.uuid, remove)
+                val kept = selections.map { it.proxy }.toSet() - remove.toSet()
+                selectUsableProxy(active.uuid, kept)
 
                 StatusProvider.currentProfile = active.name
 
@@ -74,5 +80,41 @@ class ConfigurationModule(service: Service) : Module<ConfigurationModule.LoadExc
                 return enqueueEvent(LoadException(e.message ?: "Unknown"))
             }
         }
+    }
+
+    private fun selectUsableProxy(uuid: UUID, alreadyChosen: Set<String>) {
+        val names = try {
+            Clash.queryGroupNames(false)
+        } catch (e: Exception) {
+            Log.w("query groups: $e")
+            return
+        }
+        for (name in names) {
+            if (name.equals("GLOBAL", true) || name in alreadyChosen) continue
+            val group = try {
+                Clash.queryGroup(name, ProxySort.Default)
+            } catch (e: Exception) {
+                continue
+            }
+            if (!group.type.equals("Selector", true) && !group.type.equals("select", true)) continue
+            val current = group.proxies.find { it.name == group.now }
+            if (current != null && isUsableProxy(current)) continue
+            val pick = group.proxies.firstOrNull { isUsableProxy(it) } ?: continue
+            if (!Clash.patchSelector(name, pick.name)) continue
+            SelectionDao().setSelected(Selection(uuid, name, pick.name))
+        }
+    }
+
+    private fun isUsableProxy(proxy: Proxy): Boolean {
+        if (proxy.isGroup) return false
+        val type = proxy.type.lowercase()
+        if (type == "direct" || type == "reject" || type == "compatible" || type == "pass") return false
+        val name = proxy.name.trim()
+        if (name.equals("DIRECT", true) || name.equals("REJECT", true) || name == "直连" || name == "拒绝") return false
+        return !INFO_NODE.containsMatchIn(name)
+    }
+
+    private companion object {
+        val INFO_NODE = Regex("账户|剩余流量|套餐到期|到期时间|官网|客服|流量[:：]|到期[:：]")
     }
 }

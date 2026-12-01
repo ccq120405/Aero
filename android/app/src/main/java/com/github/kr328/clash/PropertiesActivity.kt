@@ -1,18 +1,24 @@
 package com.github.kr328.clash
 
+import android.app.Activity
+import androidx.activity.result.contract.ActivityResultContracts
 import com.github.kr328.clash.common.util.intent
 import com.github.kr328.clash.common.util.setUUID
 import com.github.kr328.clash.common.util.uuid
+import com.github.kr328.clash.core.Clash
+import com.github.kr328.clash.core.model.TunnelState
 import com.github.kr328.clash.design.PropertiesDesign
+import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.ui.ToastDuration
 import com.github.kr328.clash.design.util.showExceptionToast
 import com.github.kr328.clash.service.model.Profile
+import com.github.kr328.clash.util.startClashService
+import com.github.kr328.clash.util.withClash
 import com.github.kr328.clash.util.withProfile
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
-import com.github.kr328.clash.design.R
 
 class PropertiesActivity : BaseActivity<PropertiesDesign>() {
     private var canceled: Boolean = false
@@ -106,11 +112,41 @@ class PropertiesActivity : BaseActivity<PropertiesDesign>() {
 
                     setResult(RESULT_OK)
 
+                    if (!original.imported) {
+                        prepareImportedProfile(profile.uuid)
+                    }
+
                     finish()
                 } catch (e: Exception) {
                     showExceptionToast(e)
                 }
             }
+        }
+    }
+
+    private suspend fun prepareImportedProfile(uuid: java.util.UUID) {
+        val active = withProfile { queryActive() } ?: return
+        if (active.uuid != uuid) return
+        try {
+            withClash {
+                val configuration = queryOverride(Clash.OverrideSlot.Persist)
+                if (configuration.mode == null) {
+                    configuration.mode = TunnelState.Mode.Rule
+                    patchOverride(Clash.OverrideSlot.Persist, configuration)
+                }
+            }
+        } catch (_: Exception) {
+        }
+        try {
+            val vpnRequest = startClashService()
+            if (vpnRequest != null) {
+                val result = startActivityForResult(
+                    ActivityResultContracts.StartActivityForResult(),
+                    vpnRequest
+                )
+                if (result.resultCode == Activity.RESULT_OK) startClashService()
+            }
+        } catch (_: Exception) {
         }
     }
 }

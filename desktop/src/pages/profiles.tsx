@@ -40,6 +40,7 @@ import {
 } from '@/components/profile/profile-viewer'
 import { ConfigViewer } from '@/components/setting/mods/config-viewer'
 import { fetchProfilesIntoCache, useProfiles } from '@/hooks/use-profiles'
+import { activateImportedSubscription } from '@/services/activate-subscription'
 import {
   createProfile,
   deleteProfile,
@@ -218,6 +219,9 @@ const ProfilePage = () => {
       showNotice.success(noticeKey)
       setUrl('')
       await performRobustRefresh(prevCurrent)
+      if (!prevCurrent) {
+        await activateImportedSubscription().catch(() => {})
+      }
     }
     try {
       await mutate(() => importProfile(url), {
