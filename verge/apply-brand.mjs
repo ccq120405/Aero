@@ -41,6 +41,7 @@ export async function applyVergeBrand({ root, name, version, logo = "", ico = ""
   await writeFile(packagePath, `${JSON.stringify(pkg, null, 2)}\n`);
 
   await replaceDisplayName(path.join(root, "src"), product);
+  await replaceRustDisplay(path.join(root, "src-tauri", "src"), product);
   await writeSidebarBrand(root, product, logo);
   await writeAppLinks(root, { helpUrl, telegramUrl, githubUrl });
   if (logo || ico) await writeIcons(root, { logo, ico });
@@ -117,7 +118,29 @@ async function replaceDisplayName(directory, product) {
     }
     if (!TEXT_EXT.has(path.extname(entry.name))) continue;
     const text = await readFile(full, "utf8");
-    const next = replaceBrandLabels(text, product);
+    let next = replaceBrandLabels(text, product);
+    if (entry.name.endsWith(".json")) next = replaceClashInJsonValues(next, product);
+    if (next !== text) await writeFile(full, next);
+  }
+}
+
+async function replaceRustDisplay(directory, product) {
+  let entries = [];
+  try {
+    entries = await readdir(directory, { withFileTypes: true });
+  } catch (error) {
+    if (error.code === "ENOENT") return;
+    throw error;
+  }
+  for (const entry of entries) {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) {
+      await replaceRustDisplay(full, product);
+      continue;
+    }
+    if (!entry.name.endsWith(".rs")) continue;
+    const text = await readFile(full, "utf8");
+    const next = text.replaceAll("Clash Verge", product);
     if (next !== text) await writeFile(full, next);
   }
 }
@@ -156,6 +179,14 @@ export function replaceBrandLabels(text, product) {
   let next = String(text || "");
   for (const [from, suffix] of BRAND_LABELS) next = next.replaceAll(from, `${name}${suffix}`);
   return next;
+}
+
+export function replaceClashInJsonValues(text, product) {
+  const name = String(product || "");
+  return String(text || "").replace(/(:\s*")((?:\\.|[^"\\])*)(")/g, (full, open, content, close) => {
+    if (!content.includes("Clash") || /https?:\/\//i.test(content)) return full;
+    return `${open}${content.replaceAll("Clash", name)}${close}`;
+  });
 }
 
 async function writeIcons(root, { logo, ico }) {
