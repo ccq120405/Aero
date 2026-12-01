@@ -1,5 +1,6 @@
 use crate::core::notify::NoticeStatus;
 mod chain;
+mod domestic;
 pub mod field;
 mod merge;
 mod script;
@@ -963,6 +964,7 @@ pub async fn enhance(
 
     let config = cleanup_proxy_groups(config);
     let config = use_sort(config);
+    let config = domestic::apply_default_route(config);
 
     let mut exists_keys_set = HashSet::new();
     exists_keys_set.extend(exists_keys);
