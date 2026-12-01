@@ -27,6 +27,7 @@ export async function applyVergeBrand({ root, name, version, logo = "", ico = ""
     updater.endpoints = [];
   }
   await writeFile(confPath, `${JSON.stringify(config, null, 2)}\n`);
+  await renamePlatformProducts(root, product);
 
   const cargoPath = path.join(root, "src-tauri", "Cargo.toml");
   let cargo = await readFile(cargoPath, "utf8");
@@ -231,6 +232,24 @@ async function writeSquareLogos(directory, image) {
       continue;
     }
     await writeFile(path.join(directory, name), encodePng(cover(image, size), size, size));
+  }
+}
+
+async function renamePlatformProducts(root, product) {
+  const directory = path.join(root, "src-tauri");
+  const names = await readdir(directory).catch(() => []);
+  for (const name of names) {
+    if (!/^tauri\..+\.conf\.json$/.test(name)) continue;
+    const file = path.join(directory, name);
+    let config;
+    try {
+      config = JSON.parse(await readFile(file, "utf8"));
+    } catch {
+      continue;
+    }
+    if (!Object.prototype.hasOwnProperty.call(config, "productName")) continue;
+    config.productName = product;
+    await writeFile(file, `${JSON.stringify(config, null, 2)}\n`);
   }
 }
 
