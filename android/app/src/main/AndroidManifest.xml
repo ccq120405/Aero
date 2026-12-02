@@ -178,6 +178,11 @@
             android:exported="false"
             android:label="@string/access_control_packages" />
         <activity
+            android:name=".OfficialActivity"
+            android:configChanges="uiMode"
+            android:exported="false"
+            android:label="@string/official" />
+        <activity
             android:name=".HelpActivity"
             android:configChanges="uiMode"
             android:exported="false"

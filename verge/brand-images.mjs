@@ -214,9 +214,37 @@ export function largestPng(ico) {
   return best ? decodePng(best.blob) : null;
 }
 
+export function encodeIcns(image) {
+  // Modern macOS reads PNG-compressed ICNS slots. Dock and DMG use these.
+  const slots = [
+    ["ic07", 128],
+    ["ic08", 256],
+    ["ic09", 512],
+    ["ic10", 1024],
+    ["ic11", 32],
+    ["ic12", 64],
+    ["ic13", 256],
+    ["ic14", 512],
+  ];
+  const parts = slots.map(([type, size]) => {
+    const png = encodePng(cover(image, size), size, size);
+    const chunk = Buffer.alloc(8 + png.length);
+    chunk.write(type, 0, "ascii");
+    chunk.writeUInt32BE(png.length + 8, 4);
+    png.copy(chunk, 8);
+    return chunk;
+  });
+  const body = Buffer.concat(parts);
+  const header = Buffer.alloc(8);
+  header.write("icns", 0, "ascii");
+  header.writeUInt32BE(body.length + 8, 4);
+  return Buffer.concat([header, body]);
+}
+
 export function installerArt(image) {
   return {
     ico: encodeIco(image),
+    icns: encodeIcns(image),
     header: encodeBmp(contain(image, 150, 57), 150, 57),
     sidebar: encodeBmp(contain(image, 164, 314), 164, 314),
     png: Object.fromEntries([32, 128, 256, 512].map((size) => [size, encodePng(cover(image, size), size, size)])),

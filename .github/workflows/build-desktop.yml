@@ -145,6 +145,7 @@ jobs:
           if [ -n "${TELEGRAM_URL}" ]; then args+=(--telegram-url "$TELEGRAM_URL"); fi
           if [ -n "${GITHUB_URL}" ]; then args+=(--github-url "$GITHUB_URL"); fi
           node verge/apply-brand.mjs "${args[@]}"
+          rm -f desktop/src-tauri/icons/Assets.car
           if [ "$RUNNER_OS" = "macOS" ] && [ -f brand/logo.png ]; then
             iconset="brand/icon.iconset"
             mkdir -p "$iconset"
@@ -154,6 +155,7 @@ jobs:
             done
             iconutil -c icns "$iconset" -o desktop/src-tauri/icons/icon.icns
           fi
+          test -f desktop/src-tauri/icons/icon.icns
       - name: Install upstream dependencies
         working-directory: desktop
         run: |

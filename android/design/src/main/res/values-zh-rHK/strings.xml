@@ -70,6 +70,10 @@
     <string name="auto_restart">自動重啓</string>
     <string name="stopped">已停止</string>
     <string name="help">幫助</string>
+    <string name="official">官網</string>
+    <string name="official_address">官網地址</string>
+    <string name="official_save">儲存</string>
+    <string name="official_empty">還沒有官網地址。填寫後儲存，網頁會在這裡開啟。</string>
     <string name="tap_to_start">點此啓動</string>
     <string name="update">更新</string>
     <string name="url">URL</string>

@@ -1,4 +1,4 @@
-import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { cover, decodePng, encodePng, installerArt, largestPng } from "./brand-images.mjs";
@@ -21,12 +21,17 @@ export async function applyVergeBrand({ root, name, version, logo = "", ico = ""
   config.bundle.publisher = product;
   config.bundle.copyright = "GNU General Public License v3.0";
   config.bundle.createUpdaterArtifacts = false;
+  // Upstream Assets.car still carries the Clash icon. Drop it so macOS uses icon.icns.
+  if (Array.isArray(config.bundle.icon)) {
+    config.bundle.icon = config.bundle.icon.filter((item) => !String(item).endsWith("Assets.car"));
+  }
   for (const updater of [config.plugins?.updater, config.bundle?.updater]) {
     if (!updater) continue;
     updater.active = false;
     updater.endpoints = [];
   }
   await writeFile(confPath, `${JSON.stringify(config, null, 2)}\n`);
+  await rm(path.join(root, "src-tauri", "icons", "Assets.car"), { force: true }).catch(() => {});
   await renamePlatformProducts(root, product);
 
   const cargoPath = path.join(root, "src-tauri", "Cargo.toml");
@@ -210,6 +215,7 @@ async function writeIcons(root, { logo, ico }) {
   if (art) {
     await writeFile(path.join(directory, "icon.ico"), art.ico);
     await writeFile(path.join(directory, "installer.ico"), art.ico);
+    await writeFile(path.join(directory, "icon.icns"), art.icns);
     for (const name of TRAY_ICONS) await writeFile(path.join(directory, name), art.ico);
     await writeFile(path.join(directory, "32x32.png"), art.png[32]);
     await writeFile(path.join(directory, "128x128.png"), art.png[128]);

@@ -22,6 +22,10 @@
     <string name="logs">Logs</string>
     <string name="settings">Settings</string>
     <string name="help">Help</string>
+    <string name="official">Official Site</string>
+    <string name="official_address">Official site URL</string>
+    <string name="official_save">Save</string>
+    <string name="official_empty">No official site yet. Enter a URL and save to open it here.</string>
     <string name="about">About</string>
 
     <string name="copied">Copied</string>

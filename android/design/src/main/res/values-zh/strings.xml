@@ -74,6 +74,10 @@
     <string name="auto_restart">自动重启</string>
     <string name="stopped">已停止</string>
     <string name="help">帮助</string>
+    <string name="official">官网</string>
+    <string name="official_address">官网地址</string>
+    <string name="official_save">保存</string>
+    <string name="official_empty">还没有官网地址。填写后保存，网页会在这里打开。</string>
     <string name="tap_to_start">点此启动</string>
     <string name="update">更新</string>
     <string name="url">URL</string>

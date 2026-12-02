@@ -62,6 +62,11 @@ class UiStore(context: Context) {
         defaultValue = ""
     )
 
+    var officialSite: String by store.string(
+        key = "official_site",
+        defaultValue = ""
+    )
+
     var accessControlSort: AppInfoSort by store.enum(
         key = "access_control_sort",
         defaultValue = AppInfoSort.Label,
