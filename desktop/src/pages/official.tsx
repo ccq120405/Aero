@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 
 import { BasePage } from '@/components/base'
 import { useProfiles } from '@/hooks/use-profiles'
+import { officialUrl as packedOfficialUrl } from '@/links'
 
 const STORAGE_KEY = 'verge-official-sites'
 
@@ -34,6 +35,7 @@ const readSavedSite = () => {
 }
 
 const OfficialPage = () => {
+  const fixed = toSite(packedOfficialUrl)
   const { profiles } = useProfiles()
   const fromSubscription = useMemo(() => {
     for (const item of profiles?.items || []) {
@@ -42,8 +44,8 @@ const OfficialPage = () => {
     }
     return ''
   }, [profiles?.items])
-  const [saved, setSaved] = useState(() => readSavedSite())
-  const current = saved || fromSubscription
+  const [saved, setSaved] = useState(() => (fixed ? '' : readSavedSite()))
+  const current = fixed || saved || fromSubscription
   const [draft, setDraft] = useState(current)
   const [error, setError] = useState('')
 
@@ -52,6 +54,7 @@ const OfficialPage = () => {
   }, [current])
 
   const saveSite = () => {
+    if (fixed) return
     const site = toSite(draft)
     if (!site) {
       setError('请填写网站地址，例如 https://example.com')
@@ -64,6 +67,7 @@ const OfficialPage = () => {
   }
 
   const useSubscriptionSite = () => {
+    if (fixed) return
     localStorage.removeItem(STORAGE_KEY)
     setSaved('')
     setDraft(fromSubscription)
@@ -80,40 +84,48 @@ const OfficialPage = () => {
           minHeight: 0,
         }}
       >
-        <Box
-          sx={{
-            flex: '0 0 auto',
-            display: 'flex',
-            gap: 1,
-            alignItems: 'center',
-            px: 2,
-            py: 1,
-          }}
-        >
-          <TextField
-            fullWidth
-            size="small"
-            label="官网地址"
-            placeholder="https://example.com"
-            value={draft}
-            error={Boolean(error)}
-            onChange={(event) => {
-              setDraft(event.target.value)
-              setError('')
+        {fixed ? (
+          <Box sx={{ flex: '0 0 auto', px: 2, py: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              官网已由打包固定：{fixed}
+            </Typography>
+          </Box>
+        ) : (
+          <Box
+            sx={{
+              flex: '0 0 auto',
+              display: 'flex',
+              gap: 1,
+              alignItems: 'center',
+              px: 2,
+              py: 1,
             }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') saveSite()
-            }}
-          />
-          <Button variant="contained" onClick={saveSite} sx={{ flex: '0 0 auto' }}>
-            保存
-          </Button>
-          {saved ? (
-            <Button onClick={useSubscriptionSite} sx={{ flex: '0 0 auto' }}>
-              使用订阅域名
+          >
+            <TextField
+              fullWidth
+              size="small"
+              label="官网地址"
+              placeholder="https://example.com"
+              value={draft}
+              error={Boolean(error)}
+              onChange={(event) => {
+                setDraft(event.target.value)
+                setError('')
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') saveSite()
+              }}
+            />
+            <Button variant="contained" onClick={saveSite} sx={{ flex: '0 0 auto' }}>
+              保存
             </Button>
-          ) : null}
-        </Box>
+            {saved ? (
+              <Button onClick={useSubscriptionSite} sx={{ flex: '0 0 auto' }}>
+                使用订阅域名
+              </Button>
+            ) : null}
+          </Box>
+        )}
         {error ? (
           <Typography variant="body2" color="error" sx={{ px: 2, pb: 1 }}>
             {error}
@@ -135,7 +147,11 @@ const OfficialPage = () => {
           />
         ) : (
           <Box sx={{ p: 3 }}>
-            <Typography>还没有官网地址。填写后保存，网页会在这里打开。</Typography>
+            <Typography>
+              {fixed
+                ? '官网地址无效。'
+                : '还没有官网地址。填写后保存，或导入带官网的订阅后会在这里打开。'}
+            </Typography>
           </Box>
         )}
       </Box>

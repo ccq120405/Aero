@@ -5,7 +5,7 @@ import { cover, decodePng, encodePng, installerArt, largestPng } from "./brand-i
 
 const TEXT_EXT = new Set([".json", ".ts", ".tsx", ".js", ".jsx", ".vue", ".html"]);
 
-export async function applyVergeBrand({ root, name, version, logo = "", ico = "", helpUrl = "", telegramUrl = "", githubUrl = "" }) {
+export async function applyVergeBrand({ root, name, version, logo = "", ico = "", helpUrl = "", telegramUrl = "", githubUrl = "", officialUrl = "" }) {
   const product = String(name || "").trim();
   const semver = String(version || "").trim();
   if (!product || !semver) throw new Error("缺少名称或版本号");
@@ -48,7 +48,7 @@ export async function applyVergeBrand({ root, name, version, logo = "", ico = ""
   await replaceDisplayName(path.join(root, "src"), product);
   await replaceRustDisplay(path.join(root, "src-tauri", "src"), product);
   await writeSidebarBrand(root, product, logo);
-  await writeAppLinks(root, { helpUrl, telegramUrl, githubUrl });
+  await writeAppLinks(root, { helpUrl, telegramUrl, githubUrl, officialUrl });
   if (logo || ico) await writeIcons(root, { logo, ico });
 }
 
@@ -66,6 +66,7 @@ export const brandLogo = String(logos["./assets/image/brand-logo.png"] || "")
 const APP_LINKS = `export const helpUrl = "https://clash-verge-rev.github.io/index.html"
 export const telegramUrl = "https://t.me/+vankN3uzJFtlODBl"
 export const githubUrl = "https://github.com/clash-verge-rev/clash-verge-rev"
+export const officialUrl = ""
 `;
 
 async function writeAppLinks(root, links) {
@@ -74,6 +75,10 @@ async function writeAppLinks(root, links) {
     ["telegramUrl", links.telegramUrl],
     ["githubUrl", links.githubUrl],
   ].filter(([, value]) => String(value || "").trim());
+  // Empty officialUrl means "follow the subscription". Always write it when packing.
+  if (Object.prototype.hasOwnProperty.call(links, "officialUrl")) {
+    entries.push(["officialUrl", String(links.officialUrl || "").trim()]);
+  }
   if (!entries.length) return;
   const file = path.join(root, "src", "links.ts");
   let text = APP_LINKS;
@@ -323,6 +328,7 @@ async function main() {
     helpUrl: args.get("--help-url") || "",
     telegramUrl: args.get("--telegram-url") || "",
     githubUrl: args.get("--github-url") || "",
+    officialUrl: args.get("--official-url") || "",
   });
 }
 

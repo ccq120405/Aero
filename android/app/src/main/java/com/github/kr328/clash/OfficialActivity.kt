@@ -2,6 +2,7 @@ package com.github.kr328.clash
 
 import android.net.Uri
 import com.github.kr328.clash.design.OfficialDesign
+import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.store.UiStore
 import com.github.kr328.clash.util.withProfile
 import kotlinx.coroutines.isActive
@@ -9,11 +10,16 @@ import kotlinx.coroutines.isActive
 class OfficialActivity : BaseActivity<OfficialDesign>() {
     override suspend fun main() {
         val store = UiStore(this)
+        val fixed = normalizeSite(getString(R.string.official_url))
         lateinit var design: OfficialDesign
         design = OfficialDesign(this) { raw ->
+            if (fixed.isNotEmpty()) {
+                design.setAddress(fixed)
+                return@OfficialDesign
+            }
             val site = normalizeSite(raw)
             if (site.isEmpty()) {
-                design.setAddress(currentSite(store))
+                design.setAddress(currentSite(store, fixed))
                 return@OfficialDesign
             }
             store.officialSite = site
@@ -21,14 +27,16 @@ class OfficialActivity : BaseActivity<OfficialDesign>() {
         }
 
         setContentDesign(design)
-        design.setAddress(currentSite(store))
+        design.setLocked(fixed.isNotEmpty())
+        design.setAddress(currentSite(store, fixed))
 
         while (isActive) {
             events.receive()
         }
     }
 
-    private suspend fun currentSite(store: UiStore): String {
+    private suspend fun currentSite(store: UiStore, fixed: String): String {
+        if (fixed.isNotEmpty()) return fixed
         return store.officialSite.ifBlank { subscriptionSite() }
     }
 

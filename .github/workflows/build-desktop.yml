@@ -31,6 +31,9 @@ on:
       github_url:
         required: false
         type: string
+      official_url:
+        required: false
+        type: string
       callback_url:
         required: true
         type: string
@@ -96,6 +99,7 @@ jobs:
       HELP_URL: ${{ inputs.help_url }}
       TELEGRAM_URL: ${{ inputs.telegram_url }}
       GITHUB_URL: ${{ inputs.github_url }}
+      OFFICIAL_URL: ${{ inputs.official_url }}
     steps:
       - uses: actions/checkout@v4
       - name: Require webhook secret
@@ -144,6 +148,7 @@ jobs:
           if [ -n "${HELP_URL}" ]; then args+=(--help-url "$HELP_URL"); fi
           if [ -n "${TELEGRAM_URL}" ]; then args+=(--telegram-url "$TELEGRAM_URL"); fi
           if [ -n "${GITHUB_URL}" ]; then args+=(--github-url "$GITHUB_URL"); fi
+          args+=(--official-url "${OFFICIAL_URL}")
           node verge/apply-brand.mjs "${args[@]}"
           rm -f desktop/src-tauri/icons/Assets.car
           if [ "$RUNNER_OS" = "macOS" ] && [ -f brand/logo.png ]; then

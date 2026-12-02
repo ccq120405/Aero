@@ -21,6 +21,7 @@ class OfficialDesign(
 ) : Design<Unit>(context) {
     private val binding = DesignOfficialBinding
         .inflate(context.layoutInflater, context.root, false)
+    private var locked = false
 
     override val root: View
         get() = binding.root
@@ -41,6 +42,18 @@ class OfficialDesign(
         }
     }
 
+    fun setLocked(value: Boolean) {
+        locked = value
+        val editor = if (value) View.GONE else View.VISIBLE
+        binding.addressInput.isEnabled = !value
+        binding.saveButton.visibility = editor
+        (binding.addressInput.parent as? View)?.let { parent ->
+            // Keep the address visible when locked so users can see the fixed site.
+            parent.visibility = View.VISIBLE
+        }
+        binding.saveButton.isEnabled = !value
+    }
+
     fun setAddress(value: String) {
         if (binding.addressInput.text?.toString() != value) {
             binding.addressInput.setText(value)
@@ -59,6 +72,7 @@ class OfficialDesign(
     }
 
     private fun saveCurrent() {
+        if (locked) return
         onSave(binding.addressInput.text?.toString().orEmpty())
     }
 

@@ -237,6 +237,7 @@
     <string name="telegram">Telegram</string>
     <string name="github">GitHub</string>
     <string name="help_url" translatable="false">https://clash-verge-rev.github.io/index.html</string>
+    <string name="official_url" translatable="false"></string>
     <string name="telegram_url" translatable="false">https://t.me/+vankN3uzJFtlODBl</string>
     <string name="github_url" translatable="false">https://github.com/clash-verge-rev/clash-verge-rev</string>
     <string name="feedback">Feedback</string>
