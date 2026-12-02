@@ -6,6 +6,7 @@ import com.github.kr328.clash.design.R
 import com.github.kr328.clash.design.store.UiStore
 import com.github.kr328.clash.util.withProfile
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 class OfficialActivity : BaseActivity<OfficialDesign>() {
     override suspend fun main() {
@@ -19,7 +20,10 @@ class OfficialActivity : BaseActivity<OfficialDesign>() {
             }
             val site = normalizeSite(raw)
             if (site.isEmpty()) {
-                design.setAddress(currentSite(store, fixed))
+                // OfficialDesign.onSave is not a suspend lambda; resolve subscription site on the activity scope.
+                launch {
+                    design.setAddress(currentSite(store, fixed))
+                }
                 return@OfficialDesign
             }
             store.officialSite = site
