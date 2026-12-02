@@ -45,7 +45,9 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
-      desktop: ${{ steps.set.outputs.desktop }}
+      windows: ${{ steps.set.outputs.windows }}
+      macos: ${{ steps.set.outputs.macos }}
+      mac_targets: ${{ steps.set.outputs.mac_targets }}
     steps:
       - id: set
         shell: bash
@@ -54,31 +56,39 @@ jobs:
         run: |
           set -euo pipefail
           node <<'NODE' >> "$GITHUB_OUTPUT"
-          const table = {
-            // Intel on macos-13 (x64 hosts). Apple Silicon on macos-latest (arm64).
-            // macos-14 is rejected on this repo ("macos-14-arm64-us-default is not supported").
-            "verge-mac-intel": ["macos-13", "x86_64-apple-darwin", "dmg"],
-            "verge-mac-arm": ["macos-latest", "aarch64-apple-darwin", "dmg"],
-            "verge-mac12-intel": ["macos-13", "x86_64-apple-darwin", "dmg"],
-            "verge-mac12-arm": ["macos-latest", "aarch64-apple-darwin", "dmg"],
+          const macTable = {
+            "verge-mac-intel": ["x86_64-apple-darwin", "dmg"],
+            "verge-mac-arm": ["aarch64-apple-darwin", "dmg"],
+            "verge-mac12-intel": ["x86_64-apple-darwin", "dmg"],
+            "verge-mac12-arm": ["aarch64-apple-darwin", "dmg"],
+          };
+          const winTable = {
             "verge-win10-x64": ["windows-latest", "x86_64-pc-windows-msvc", "exe"],
             "verge-win10-arm": ["windows-latest", "aarch64-pc-windows-msvc", "exe"],
           };
-          const items = String(process.env.PLATFORMS || "").split(",").map((item) => item.trim()).filter((id) => table[id]).map((id) => {
-            const [os, target, ext] = table[id];
+          const ids = String(process.env.PLATFORMS || "").split(",").map((item) => item.trim()).filter(Boolean);
+          const windows = ids.filter((id) => winTable[id]).map((id) => {
+            const [os, target, ext] = winTable[id];
             return { id, os, target, ext };
           });
-          if (!items.length) {
+          const macos = ids.filter((id) => macTable[id]).map((id) => {
+            const [target, ext] = macTable[id];
+            return { id, target, ext };
+          });
+          if (!windows.length && !macos.length) {
             console.error("没有可构建的系统");
             process.exit(1);
           }
-          process.stdout.write(`desktop=${JSON.stringify(items)}\n`);
+          const macTargets = [...new Set(macos.map((item) => item.target))];
+          process.stdout.write(`windows=${JSON.stringify(windows)}\n`);
+          process.stdout.write(`macos=${JSON.stringify(macos)}\n`);
+          process.stdout.write(`mac_targets=${macTargets.join(",")}\n`);
           NODE
 
-  desktop:
+  windows:
     name: verge ${{ matrix.target.id }}
     needs: plan
-    if: needs.plan.outputs.desktop != '[]'
+    if: needs.plan.outputs.windows != '[]'
     runs-on: ${{ matrix.target.os }}
     defaults:
       run:
@@ -86,7 +96,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON(needs.plan.outputs.desktop) }}
+        target: ${{ fromJSON(needs.plan.outputs.windows) }}
     env:
       TASK_ID: ${{ inputs.task_id }}
       CALLBACK_URL: ${{ inputs.callback_url }}
@@ -153,23 +163,12 @@ jobs:
           args+=(--official-url "${OFFICIAL_URL}")
           node verge/apply-brand.mjs "${args[@]}"
           rm -f desktop/src-tauri/icons/Assets.car
-          if [ "$RUNNER_OS" = "macOS" ] && [ -f brand/logo.png ]; then
-            iconset="brand/icon.iconset"
-            mkdir -p "$iconset"
-            for spec in "16 icon_16x16" "32 icon_16x16@2x" "32 icon_32x32" "64 icon_32x32@2x" "128 icon_128x128" "256 icon_128x128@2x" "256 icon_256x256" "512 icon_256x256@2x" "512 icon_512x512" "1024 icon_512x512@2x"; do
-              set -- $spec
-              sips -z "$1" "$1" brand/logo.png --out "$iconset/$2.png" >/dev/null
-            done
-            iconutil -c icns "$iconset" -o desktop/src-tauri/icons/icon.icns
-          fi
-          test -f desktop/src-tauri/icons/icon.icns
       - name: Install upstream dependencies
         working-directory: desktop
         run: |
           pnpm install --frozen-lockfile
           pnpm run prebuild "$TARGET"
       - name: Bundle the upstream WebView2 runtime
-        if: runner.os == 'Windows'
         working-directory: desktop
         shell: pwsh
         run: |
@@ -182,15 +181,7 @@ jobs:
           node -e "const fs=require('fs'); const c=JSON.parse(fs.readFileSync('src-tauri/webview2.'+process.env.WV_ARCH+'.json','utf8')); c.bundle=c.bundle||{}; c.bundle.createUpdaterArtifacts=false; if(c.plugins&&c.plugins.updater){c.plugins.updater.active=false; c.plugins.updater.endpoints=[];} fs.writeFileSync('src-tauri/tauri.windows.conf.json', JSON.stringify(c,null,2)+'\n');"
       - name: Build installer
         working-directory: desktop
-        run: |
-          set -euo pipefail
-          if [ "$RUNNER_OS" = "Windows" ]; then bundle=nsis
-          else bundle=dmg
-          fi
-          if [ "$PLATFORM" = "verge-mac12-intel" ] || [ "$PLATFORM" = "verge-mac12-arm" ]; then
-            export MACOSX_DEPLOYMENT_TARGET=11.0
-          fi
-          pnpm exec tauri build --target "$TARGET" --bundles "$bundle"
+        run: pnpm exec tauri build --target "$TARGET" --bundles nsis
       - name: Upload installer
         run: |
           set -euo pipefail
@@ -202,6 +193,183 @@ jobs:
               best=$size
               file=$candidate
             fi
-          done < <(find desktop \( -name node_modules -o -name .git \) -prune -o -path '*/bundle/*' -type f \( -name '*.exe' -o -name '*.dmg' \) ! -name '*.sig' -print0)
+          done < <(find desktop \( -name node_modules -o -name .git \) -prune -o -path '*/bundle/*' -type f -name '*.exe' ! -name '*.sig' -print0)
           test -n "$file"
           FILE="$file" PLATFORM="$PLATFORM" node scripts/notify-build.mjs upload
+
+  # One Apple Silicon hosted runner builds every requested Mac target in sequence.
+  # Parallel macOS matrix jobs routinely starve on public runner capacity.
+  macos:
+    name: verge macos
+    needs: plan
+    if: needs.plan.outputs.macos != '[]'
+    runs-on: macos-latest
+    defaults:
+      run:
+        shell: bash
+    env:
+      TASK_ID: ${{ inputs.task_id }}
+      CALLBACK_URL: ${{ inputs.callback_url }}
+      PACK_WEBHOOK_SECRET: ${{ secrets.PACK_WEBHOOK_SECRET }}
+      PIPELINE: verge
+      APP_NAME: ${{ inputs.app_name }}
+      APP_VERSION: ${{ inputs.app_version }}
+      ICON_URL: ${{ inputs.icon_url }}
+      LOGO_URL: ${{ inputs.logo_url }}
+      HELP_URL: ${{ inputs.help_url }}
+      TELEGRAM_URL: ${{ inputs.telegram_url }}
+      GITHUB_URL: ${{ inputs.github_url }}
+      OFFICIAL_URL: ${{ inputs.official_url }}
+      MAC_PLATFORMS: ${{ needs.plan.outputs.macos }}
+      MAC_TARGETS: ${{ needs.plan.outputs.mac_targets }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require webhook secret
+        run: |
+          echo "::add-mask::$PACK_WEBHOOK_SECRET"
+          test -n "$PACK_WEBHOOK_SECRET"
+      - name: Notify start for every macOS target
+        run: |
+          node <<'NODE'
+          const { spawnSync } = require("node:child_process");
+          const platforms = JSON.parse(process.env.MAC_PLATFORMS || "[]");
+          for (const item of platforms) {
+            const result = spawnSync("node", ["scripts/notify-build.mjs", "started"], {
+              env: { ...process.env, PLATFORM: item.id },
+              stdio: "inherit",
+            });
+            if (result.status !== 0) process.exit(result.status || 1);
+          }
+          NODE
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.16.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: desktop/pnpm-lock.yaml
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+          targets: ${{ needs.plan.outputs.mac_targets }}
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          prefix-key: v1-aero-mac-seq
+          shared-key: macos-latest-sequential
+          workspaces: |
+            desktop -> desktop/target
+          cache-all-crates: true
+          cache-workspace-crates: true
+          cache-on-failure: false
+      - name: Download brand icon
+        run: |
+          mkdir -p brand
+          if [ -n "${LOGO_URL}" ]; then
+            curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors --output brand/logo.png "$LOGO_URL"
+          fi
+          if [ -n "${ICON_URL}" ]; then
+            curl --fail --location --retry 5 --retry-delay 2 --retry-all-errors --output brand/icon.ico "$ICON_URL"
+          fi
+      - name: Apply name and logo
+        run: |
+          args=(--root desktop --name "$APP_NAME" --version "$APP_VERSION")
+          if [ -f brand/logo.png ]; then args+=(--logo brand/logo.png); fi
+          if [ -f brand/icon.ico ]; then args+=(--ico brand/icon.ico); fi
+          if [ -n "${HELP_URL}" ]; then args+=(--help-url "$HELP_URL"); fi
+          if [ -n "${TELEGRAM_URL}" ]; then args+=(--telegram-url "$TELEGRAM_URL"); fi
+          if [ -n "${GITHUB_URL}" ]; then args+=(--github-url "$GITHUB_URL"); fi
+          args+=(--official-url "${OFFICIAL_URL}")
+          node verge/apply-brand.mjs "${args[@]}"
+          rm -f desktop/src-tauri/icons/Assets.car
+          if [ -f brand/logo.png ]; then
+            iconset="brand/icon.iconset"
+            mkdir -p "$iconset"
+            for spec in "16 icon_16x16" "32 icon_16x16@2x" "32 icon_32x32" "64 icon_32x32@2x" "128 icon_128x128" "256 icon_128x128@2x" "256 icon_256x256" "512 icon_256x256@2x" "512 icon_512x512" "1024 icon_512x512@2x"; do
+              set -- $spec
+              sips -z "$1" "$1" brand/logo.png --out "$iconset/$2.png" >/dev/null
+            done
+            iconutil -c icns "$iconset" -o desktop/src-tauri/icons/icon.icns
+          fi
+          test -f desktop/src-tauri/icons/icon.icns
+      - name: Install upstream dependencies
+        working-directory: desktop
+        run: pnpm install --frozen-lockfile
+      - name: Build and upload every macOS target
+        working-directory: desktop
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const { spawnSync } = require("node:child_process");
+          const { readdirSync, statSync } = require("node:fs");
+          const path = require("node:path");
+          const platforms = JSON.parse(process.env.MAC_PLATFORMS || "[]");
+          if (!platforms.length) process.exit(0);
+
+          function run(command, args, env = {}) {
+            const result = spawnSync(command, args, {
+              cwd: process.cwd(),
+              env: { ...process.env, ...env },
+              stdio: "inherit",
+              shell: false,
+            });
+            if (result.status !== 0) process.exit(result.status || 1);
+          }
+
+          function largestBundle(root, ext, target) {
+            const { existsSync } = require("node:fs");
+            let best = "";
+            let size = -1;
+            const walk = (dir) => {
+              let entries = [];
+              try {
+                entries = readdirSync(dir, { withFileTypes: true });
+              } catch {
+                return;
+              }
+              for (const entry of entries) {
+                const full = path.join(dir, entry.name);
+                if (entry.isDirectory()) {
+                  if (entry.name === "node_modules" || entry.name === ".git") continue;
+                  walk(full);
+                  continue;
+                }
+                if (!full.includes(`${path.sep}bundle${path.sep}`)) continue;
+                if (!entry.name.endsWith(ext) || entry.name.endsWith(".sig")) continue;
+                const next = statSync(full).size;
+                if (next > size) {
+                  size = next;
+                  best = full;
+                }
+              }
+            };
+            const scoped = path.join(root, "src-tauri", "target", target);
+            const alt = path.join(root, "target", target);
+            if (existsSync(scoped)) walk(scoped);
+            else if (existsSync(alt)) walk(alt);
+            else walk(root);
+            return best;
+          }
+
+          for (const item of platforms) {
+            console.log(`::group::Build ${item.id} (${item.target})`);
+            run("pnpm", ["run", "prebuild", item.target]);
+            const env = {};
+            if (item.id === "verge-mac12-intel" || item.id === "verge-mac12-arm") {
+              env.MACOSX_DEPLOYMENT_TARGET = "11.0";
+            }
+            run("pnpm", ["exec", "tauri", "build", "--target", item.target, "--bundles", item.ext || "dmg"], env);
+            const file = largestBundle(process.cwd(), `.${item.ext || "dmg"}`, item.target);
+            if (!file) {
+              console.error(`没有生成 ${item.id} 安装包`);
+              process.exit(1);
+            }
+            run("node", [path.join("..", "scripts", "notify-build.mjs"), "upload"], {
+              FILE: file,
+              PLATFORM: item.id,
+            });
+            console.log(`::endgroup::`);
+          }
+          NODE
