@@ -55,10 +55,11 @@ jobs:
           set -euo pipefail
           node <<'NODE' >> "$GITHUB_OUTPUT"
           const table = {
-            "verge-mac-intel": ["macos-latest", "x86_64-apple-darwin", "dmg"],
-            "verge-mac-arm": ["macos-latest", "aarch64-apple-darwin", "dmg"],
-            "verge-mac12-intel": ["macos-latest", "x86_64-apple-darwin", "dmg"],
-            "verge-mac12-arm": ["macos-latest", "aarch64-apple-darwin", "dmg"],
+            // Intel targets on macos-13 (x64 hosts). macos-latest is arm64 and often capacity-starved.
+            "verge-mac-intel": ["macos-13", "x86_64-apple-darwin", "dmg"],
+            "verge-mac-arm": ["macos-14", "aarch64-apple-darwin", "dmg"],
+            "verge-mac12-intel": ["macos-13", "x86_64-apple-darwin", "dmg"],
+            "verge-mac12-arm": ["macos-14", "aarch64-apple-darwin", "dmg"],
             "verge-win10-x64": ["windows-latest", "x86_64-pc-windows-msvc", "exe"],
             "verge-win10-arm": ["windows-latest", "aarch64-pc-windows-msvc", "exe"],
           };
